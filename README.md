@@ -1,4 +1,8 @@
-# clojure-atcoder-parser
+<p align="center"><img src="docs/assets/banner.png" alt="clojure-atcoder-parser: Clojure library that reads AtCoder pages for tasks, problems and sample tests" width="880"></p>
+<p align="center"><strong>Clojure library that reads AtCoder pages for tasks, problems and sample tests</strong></p>
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/clojure-atcoder-parser" alt="License"></a> <a href="https://github.com/conao3/clojure-atcoder-parser/stargazers"><img src="https://img.shields.io/github/stars/conao3/clojure-atcoder-parser?style=flat" alt="GitHub stars"></a></p>
+<p align="center"><a href="#installation">Install</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+<h1>clojure-atcoder-parser</h1>
 
 A Clojure library for parsing AtCoder contest pages. Extracts task URLs, problem statements, constraints, and test cases from AtCoder's HTML pages.
 
