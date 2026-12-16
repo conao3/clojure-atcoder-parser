@@ -8,9 +8,9 @@ A Clojure library for parsing AtCoder contest pages. Extracts task URLs, problem
 
 ## Features
 
-- Fetch and parse AtCoder contest task lists
-- Extract individual task details including time/memory limits
-- Parse problem statements, constraints, and sample I/O
+- Extract distinct task URLs from AtCoder contest task lists
+- Parse task limits and Japanese or English statement sections
+- Extract numbered sample input/output pairs with whitespace preserved
 
 ## Requirements
 
@@ -19,11 +19,11 @@ A Clojure library for parsing AtCoder contest pages. Extracts task URLs, problem
 
 ## Installation
 
-Add to your `deps.edn`:
+With a checkout at `./clojure-atcoder-parser`, add it to your `deps.edn`:
 
 ```clojure
 {:deps
- {io.github.conao3/clojure-atcoder-parser {:git/tag "v0.1.0" :git/sha "xxxxxxx"}}}
+ {io.github.conao3/clojure-atcoder-parser {:local/root "./clojure-atcoder-parser"}}}
 ```
 
 ## Usage
@@ -49,8 +49,8 @@ Add to your `deps.edn`:
 ```clojure
 (require '[atcoder-parser.core :refer [fetch-page parse-task-page]])
 
-(->> (fetch-page "https://atcoder.jp/contests/abc378/tasks/abc378_a" {})
-     parse-task-page)
+(-> (fetch-page "https://atcoder.jp/contests/abc378/tasks/abc378_a" {})
+    (parse-task-page :en))
 ;; => {:time-limit 2
 ;;     :memory-limit 1024
 ;;     :contents ({:name "Problem Statement" :contents "..."}
@@ -59,6 +59,26 @@ Add to your `deps.edn`:
 ;;                {:name "Output" :contents "..."}
 ;;                {:name "Sample Input 1" :contents "..."}
 ;;                {:name "Sample Output 1" :contents "..."})}
+```
+
+### Extracting Samples from Local HTML
+
+Pass a Hickory document to the parsers to work offline. For example:
+
+```clojure
+(require '[atcoder-parser.core :as atcoder]
+         '[hickory.core :as hickory])
+
+(def task
+  (-> (str "<div id='task-statement'><div class='lang-en'>"
+           "<section><h3>Sample Input 1</h3><pre>1 2\n</pre></section>"
+           "<section><h3>Sample Output 1</h3><pre>3\n</pre></section>"
+           "</div></div>")
+      hickory/parse
+      hickory/as-hickory))
+
+(atcoder/parse-samples task :en)
+;; => [{:number 1 :input "1 2\n" :output "3\n"}]
 ```
 
 ## API Reference
@@ -77,24 +97,47 @@ Fetches a URL and parses the HTML into a Hickory data structure. The `opts` para
 (parse-task-urls hickory-obj)
 ```
 
-Extracts task URLs from a contest tasks page.
+Returns distinct HTTPS AtCoder task URLs in page order. Missing, malformed,
+non-task, and off-site links are ignored.
 
 ### `parse-task-page`
 
 ```clojure
 (parse-task-page hickory-obj)
+(parse-task-page hickory-obj lang)
 ```
 
-Parses a task page and returns a map containing:
-- `:time-limit` - Time limit in seconds
-- `:memory-limit` - Memory limit in MB
-- `:contents` - List of sections (problem statement, constraints, I/O examples)
+Returns a map containing:
+
+- `:time-limit`: time limit in seconds (may be fractional)
+- `:memory-limit`: numeric memory limit as shown on the page (MB or MiB)
+- `:contents`: section maps in page order, with the heading as `:name`
+  (or `nil` if there is none) and the section text as `:contents`
+
+Both limit values are `nil` if the page has no recognizable limit line. By
+default (`:auto`), the parser prefers Japanese sections, falls back to English,
+then to sections without either language wrapper. Pass `:ja` or `:en` to select
+only that language. If that version is absent, `:contents` is empty.
+Call `parse-task-contents` with the same arguments to get just the sections.
+
+### `parse-samples`
+
+```clojure
+(parse-samples hickory-obj)
+(parse-samples hickory-obj lang)
+```
+
+Returns a vector of complete sample pairs with `:number`, `:input`, and `:output`,
+sorted by number. Language selection works as in `parse-task-page`. Unnumbered
+sample headings count as sample 1. The first preformatted block for each side
+is used; samples missing either side are omitted. Line endings are normalized
+to LF, but sample text is not trimmed.
 
 ## Development
 
 ```bash
-# Run tests
-clojure -M:test
+# Run tests (no AtCoder connection required)
+make test
 
 # Start REPL with dev alias
 clojure -M:dev
