@@ -148,14 +148,14 @@
       "hash": "sha256-Zf8lhJuthZVUtQMXeS9Wia20UprkAx6aUkYxnLK4U1Y="
     },
     {
-      "mvn-path": "org/babashka/http-client/0.4.26/http-client-0.4.26.jar",
+      "mvn-path": "org/babashka/http-client/0.4.27/http-client-0.4.27.jar",
       "mvn-repo": "https://repo.clojars.org/",
-      "hash": "sha256-Tb0imQcTNAhb1tWnr9a++IItE2bGb5/u/mbR2gQEGU0="
+      "hash": "sha256-M3VJG1dSsT9PxhzUqU8U3L19X3qKg9FL83jD0566dUg="
     },
     {
-      "mvn-path": "org/babashka/http-client/0.4.26/http-client-0.4.26.pom",
+      "mvn-path": "org/babashka/http-client/0.4.27/http-client-0.4.27.pom",
       "mvn-repo": "https://repo.clojars.org/",
-      "hash": "sha256-4SwbD/T/ZDkJ0atrB4POWuILhuguWnyTzLCJ0lho2Pw="
+      "hash": "sha256-JmqKJh08+2uv2t7iNQmvRJ6S5JV2qIDLiseqMR9py9M="
     },
     {
       "mvn-path": "org/clj-commons/hickory/0.7.8/hickory-0.7.8.jar",
