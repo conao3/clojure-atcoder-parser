@@ -3,17 +3,24 @@
    [babashka.http-client :as http]
    [clojure.string :as str]
    [clojure.tools.logging :as log]
+   [clojure.zip :as zip]
    [hickory.core :as hickory]
    [hickory.select :as hs])
   (:import (java.net URI))
   (:gen-class))
+
+(defn- strip-pre-newline
+  "Drop the markup newline after a pre tag. The HTML parser drops only LF."
+  [s]
+  (str/replace-first s #"\A\r\n?" ""))
 
 (defn- node-text [obj skip]
   (cond
     (and (some? skip) (identical? obj skip)) nil
     (= :comment (:type obj)) nil
     (= :br (:tag obj)) "\n"
-    (map? obj) (apply str (map #(node-text % skip) (:content obj)))
+    (map? obj) (cond-> (apply str (map #(node-text % skip) (:content obj)))
+                 (= :pre (:tag obj)) strip-pre-newline)
     :else obj))
 
 (defn- normalize-newlines [s]
@@ -62,37 +69,45 @@
        (keep (comp task-url :href :attrs))
        distinct))
 
+(defn- section-with-heading
+  "Pair a section with the h3 directly before it, or else its first nested h3."
+  [loc]
+  (let [section (zip/node loc)
+        previous (some-> (hs/left-of-node-type loc :element) zip/node)]
+    {:section section
+     :heading (if (= :h3 (:tag previous))
+                previous
+                (first (hs/select (hs/tag :h3) section)))}))
+
 (defn- statement-sections [obj lang]
   (let [statement (first (hs/select (hs/id :task-statement) obj))
+        select-sections (fn [selector]
+                          (when statement
+                            (seq (map section-with-heading
+                                      (hs/select-locs selector statement)))))
         sections (fn [language-class]
-                   (when statement
-                     (seq (hs/select (hs/descendant
-                                      (hs/class language-class)
-                                      (hs/tag :section))
-                                     statement))))]
+                   (select-sections (hs/descendant
+                                     (hs/class language-class)
+                                     (hs/tag :section))))]
     (case lang
       :ja (sections :lang-ja)
       :en (sections :lang-en)
       :auto (or (sections :lang-ja)
                 (sections :lang-en)
-                (when statement (hs/select (hs/tag :section) statement)))
+                (select-sections (hs/tag :section)))
       (throw (ex-info "Expected :auto, :ja, or :en" {:lang lang})))))
-
-(defn- section-heading [section]
-  (first (hs/select (hs/tag :h3) section)))
 
 (defn parse-task-contents
   "Parse statement sections in :ja, :en, or :auto (Japanese preferred)."
   ([obj] (parse-task-contents obj :auto))
   ([obj lang]
-   (map (fn [section]
-          (let [heading (section-heading section)]
-            {:name (some-> heading text-content)
-             :contents (text-content section #(node-text % heading))}))
+   (map (fn [{:keys [section heading]}]
+          {:name (some-> heading text-content)
+           :contents (text-content section #(node-text % heading))})
         (statement-sections obj lang))))
 
 (def ^:private task-limit-pattern
-  #"(?U)Time Limit:\s*([0-9]+(?:\.[0-9]+)?)\s*sec\s*/\s*Memory Limit:\s*([0-9]+)\s*Mi?B\b")
+  #"(?U)(?:Time Limit|実行時間制限):\s*([0-9]+(?:\.[0-9]+)?)\s*sec\s*/\s*(?:Memory Limit|メモリ制限):\s*([0-9]+)\s*Mi?B\b")
 
 (defn parse-task-limit
   "Return the printed time (seconds) and memory (MB or MiB) limits, or nil values."
@@ -110,8 +125,8 @@
   ([obj lang]
    (assoc (parse-task-limit obj) :contents (parse-task-contents obj lang))))
 
-(defn- numbered-sample [section]
-  (when-let [heading (section-heading section)]
+(defn- numbered-sample [{:keys [section heading]}]
+  (when heading
     (when-let [[_ label number] (re-matches
                                  #"(?U)(Sample Input|Sample Output|入力例|出力例)(?:\s*([0-9]+))?"
                                  (text-content heading))]

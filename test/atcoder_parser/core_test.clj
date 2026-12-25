@@ -104,10 +104,53 @@
     (let [limits (parser/parse-task-limit (page "<p>Time Limit: 2 sec / Memory Limit: 1024 MB</p>"))]
       (is (= {:time-limit 2 :memory-limit 1024} limits))
       (is (every? integer? (vals limits)))))
+  (testing "Pages served in Japanese use Japanese limit labels"
+    (is (= {:time-limit 2 :memory-limit 1024}
+           (parser/parse-task-limit
+            (page "<p>\n\t実行時間制限: 2 sec / メモリ制限: 1024 MiB\n</p>"))))
+    (is (= {:time-limit 2.5 :memory-limit 256}
+           (parser/parse-task-limit (page "<p>実行時間制限: 2.5 sec / メモリ制限: 256 MB</p>")))))
   (testing "Missing or malformed limits keep both keys with nil values"
     (doseq [html ["" "<p>Time Limit: unknown / Memory Limit: 512 MB</p>"]]
       (is (= {:time-limit nil :memory-limit nil :contents []}
              (parser/parse-task-page (page html)))))))
+
+(def ^:private sibling-heading-html
+  "<div id='task-statement'>\r
+   <h3>問題文</h3>\r
+   <section>\r\nA を出力せよ。\r\n</section>\r
+   <div class='part'>\r
+   <h3>入力例 1</h3>\r
+   <!-- sample -->\r
+   <section>\r
+   <pre class='prettyprint linenums'>\r\n3 2\r\n2 2\r\n</pre>\r
+   </section>\r
+   </div>\r
+   <h3>出力例 1</h3>\r
+   <section>\r
+   <pre class='prettyprint linenums'>\r\n12\r\n</pre>\r
+   <pre>explanation</pre>\r
+   </section>\r
+   <h3>Notes</h3><p>Not a section.</p>\r
+   <section>No heading</section>\r
+   </div>")
+
+(deftest sibling-heading-test
+  (let [obj (page sibling-heading-html)]
+    (testing "A heading directly before a section names it"
+      (is (= [{:name "問題文" :contents "A を出力せよ。"}
+              {:name "入力例 1" :contents "3 2\n2 2"}]
+             (take 2 (parser/parse-task-contents obj))))
+      (is (= {:name nil :contents "No heading"}
+             (last (parser/parse-task-contents obj)))))
+    (testing "Samples pair up without the markup newline that opens each block"
+      (is (= [{:number 1 :input "3 2\n2 2\n" :output "12\n"}]
+             (parser/parse-samples obj)))))
+  (testing "A preceding heading wins over a heading nested in the section"
+    (is (= [{:name "Problem Statement" :contents "Body\nConstraints"}]
+           (parser/parse-task-contents
+            (page "<div id='task-statement'><h3>Problem Statement</h3>
+                   <section>Body<br><div><h3>Constraints</h3></div></section></div>"))))))
 
 (deftest text-content-test
   (is (= "one\ntwo\nthree" (parser/text-content " \rone\r\ntwo\rthree  ")))
@@ -123,4 +166,12 @@
       (is (= [{:number 1 :input "  " :output ""}]
              (parser/parse-samples obj)
              (parser/parse-samples obj :ja))))
+    (testing "Only the first newline after a pre tag is markup, for LF and CRLF pages alike"
+      (doseq [newline ["\n" "\r\n"]]
+        (is (= [{:number 1 :input "\n1\n" :output "2\n"}]
+               (parser/parse-samples
+                (page (str "<div id='task-statement'>"
+                           "<section><h3>Sample Input 1</h3><pre>" newline newline "1" newline "</pre></section>"
+                           "<section><h3>Sample Output 1</h3><pre>" newline "2" newline "</pre></section>"
+                           "</div>")))))))
     (is (= [] (parser/parse-samples (page ""))))))

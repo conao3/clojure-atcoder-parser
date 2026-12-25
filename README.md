@@ -112,9 +112,11 @@ Returns a map containing:
 - `:time-limit`: time limit in seconds (may be fractional)
 - `:memory-limit`: numeric memory limit as shown on the page (MB or MiB)
 - `:contents`: section maps in page order, with the heading as `:name`
-  (or `nil` if there is none) and the section text as `:contents`
+  (or `nil` if there is none) and the section text as `:contents`. The heading
+  is the `h3` directly before the section, or else the first `h3` inside it
 
-Both limit values are `nil` if the page has no recognizable limit line. By
+English and Japanese limit lines are recognized. Both limit values are `nil`
+if the page has no recognizable limit line. By
 default (`:auto`), the parser prefers Japanese sections, falls back to English,
 then to sections without either language wrapper. Pass `:ja` or `:en` to select
 only that language. If that version is absent, `:contents` is empty.
@@ -131,7 +133,8 @@ Returns a vector of complete sample pairs with `:number`, `:input`, and `:output
 sorted by number. Language selection works as in `parse-task-page`. Unnumbered
 sample headings count as sample 1. The first preformatted block for each side
 is used; samples missing either side are omitted. Line endings are normalized
-to LF, but sample text is not trimmed.
+to LF, but sample text is not trimmed. As in HTML, a newline directly after
+the `<pre>` tag is not part of the sample.
 
 ## Development
 
