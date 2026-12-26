@@ -63,10 +63,13 @@ With a checkout at `./clojure-atcoder-parser`, add it to your `deps.edn`:
 
 ### Extracting Samples from Local HTML
 
-Pass a Hickory document to the parsers to work offline. For example:
+Pass a Hickory document to the parsers to work offline. Normalize line endings
+before parsing, as `fetch-page` does. Otherwise Hickory can discard the opening
+LF of a `<pre>` block and leave a following CRLF indistinguishable from markup.
 
 ```clojure
 (require '[atcoder-parser.core :as atcoder]
+         '[clojure.string :as str]
          '[hickory.core :as hickory])
 
 (def task
@@ -74,6 +77,7 @@ Pass a Hickory document to the parsers to work offline. For example:
            "<section><h3>Sample Input 1</h3><pre>1 2\n</pre></section>"
            "<section><h3>Sample Output 1</h3><pre>3\n</pre></section>"
            "</div></div>")
+      (str/replace #"\r\n?" "\n")
       hickory/parse
       hickory/as-hickory))
 

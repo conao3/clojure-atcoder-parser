@@ -110,6 +110,14 @@
             (page "<p>\n\t実行時間制限: 2 sec / メモリ制限: 1024 MiB\n</p>"))))
     (is (= {:time-limit 2.5 :memory-limit 256}
            (parser/parse-task-limit (page "<p>実行時間制限: 2.5 sec / メモリ制限: 256 MB</p>")))))
+  (testing "An overflowing integer invalidates the pair and allows a later match"
+    (doseq [invalid ["<p>Time Limit: 9223372036854775808 sec / Memory Limit: 512 MB</p>"
+                     "<p>Time Limit: 2 sec / Memory Limit: 9223372036854775808 MB</p>"]]
+      (is (= {:time-limit nil :memory-limit nil :contents []}
+             (parser/parse-task-page (page invalid))))
+      (is (= {:time-limit 3 :memory-limit 256 :contents []}
+             (parser/parse-task-page
+              (page (str invalid "<p>Time Limit: 3 sec / Memory Limit: 256 MB</p>")))))))
   (testing "Missing or malformed limits keep both keys with nil values"
     (doseq [html ["" "<p>Time Limit: unknown / Memory Limit: 512 MB</p>"]]
       (is (= {:time-limit nil :memory-limit nil :contents []}
@@ -155,6 +163,15 @@
 (deftest text-content-test
   (is (= "one\ntwo\nthree" (parser/text-content " \rone\r\ntwo\rthree  ")))
   (is (= "converted" (parser/text-content {:value " converted "} :value))))
+
+(deftest mixed-newlines-test
+  (let [html (str "<div id='task-statement'>"
+                  "<section><h3>Sample Input</h3><pre>\n\r\n1</pre></section>"
+                  "<section><h3>Sample Output</h3><pre>\r\n\n2</pre></section>"
+                  "</div>")]
+    (with-redefs [http/get (fn [_ _] {:body html})]
+      (is (= [{:number 1 :input "\n1" :output "\n2"}]
+             (parser/parse-samples (parser/fetch-page "https://atcoder.jp/" {})))))))
 
 (deftest parse-samples-test
   (let [obj (page task-html)]

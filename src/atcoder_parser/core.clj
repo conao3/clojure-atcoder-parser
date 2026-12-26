@@ -37,6 +37,8 @@
   (-> url
       (http/get opts)
       :body
+      ;; Hickory consumes an opening LF in <pre>, losing evidence of mixed endings.
+      normalize-newlines
       hickory/parse
       hickory/as-hickory))
 
@@ -114,8 +116,9 @@
   [obj]
   (or (some (fn [p]
               (when-let [[_ seconds memory] (re-find task-limit-pattern (text-content p))]
-                {:time-limit ((if (str/includes? seconds ".") parse-double parse-long) seconds)
-                 :memory-limit (parse-long memory)}))
+                (when-let [time-limit ((if (str/includes? seconds ".") parse-double parse-long) seconds)]
+                  (when-let [memory-limit (parse-long memory)]
+                    {:time-limit time-limit :memory-limit memory-limit}))))
             (hs/select (hs/tag :p) obj))
       {:time-limit nil :memory-limit nil}))
 
