@@ -1,0 +1,43 @@
+{
+  "stage": 1,
+  "mode": "audit only",
+  "reviewed_in_full": [
+    "src/atcoder_parser/core.clj",
+    "test/atcoder_parser/core_test.clj",
+    "dev/user.clj",
+    ".dir-locals.el"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "category": "bug",
+      "lines": "12-15, 22-23, 137",
+      "title": "Mixed newlines lose a leading blank sample line",
+      "evidence": "In #task-statement, pair Sample Input and Sample Output sections with <pre>\\n\\r\\n1</pre> and <pre>2</pre> (escapes denote line endings). parse-samples returns input \"1\". Expected \"\\n1\" after dropping only the opening LF and normalizing CRLF. Hickory consumes LF and strip-pre-newline removes the remaining CRLF. The tests at core_test.clj:169-176 use identical line endings within each case.",
+      "file": "src/atcoder_parser/core.clj"
+    },
+    {
+      "id": "F2",
+      "category": "bug",
+      "lines": "115-120",
+      "title": "An out-of-range integer produces a partial limit pair",
+      "evidence": "For <p>Time Limit: 2 sec / Memory Limit: 9223372036854775808 MB</p>, parse-task-limit returns {:time-limit 2, :memory-limit nil}. The regex accepts the digits but parse-long returns nil. The map is truthy, so some also skips any later valid line. The malformed-input expectation at core_test.clj:113-116 is two nil values when no valid line exists.",
+      "file": "src/atcoder_parser/core.clj"
+    },
+    {
+      "id": "F3",
+      "category": "repetitive_docstring",
+      "lines": "156-159",
+      "title": "The -main docstring repeats the function role",
+      "evidence": "\u201cThe entrypoint.\u201d gives no information about logging the supplied arguments. The function itself is the main namespace entry point configured in flake.nix.",
+      "file": "src/atcoder_parser/core.clj"
+    }
+  ],
+  "no_findings": [
+    "unfailable tests",
+    "redundant wrappers",
+    "dead legacy paths",
+    "duplicated logic",
+    "fixed sleeps"
+  ]
+}

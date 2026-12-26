@@ -1,0 +1,8 @@
+atcoder-parser.core/-main ([& args])
+atcoder-parser.core/fetch-page ([url opts])
+atcoder-parser.core/parse-samples ([obj] [obj lang])
+atcoder-parser.core/parse-task-contents ([obj] [obj lang])
+atcoder-parser.core/parse-task-limit ([obj])
+atcoder-parser.core/parse-task-page ([obj] [obj lang])
+atcoder-parser.core/parse-task-urls ([obj])
+atcoder-parser.core/text-content ([obj] [obj f])

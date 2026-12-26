@@ -1,0 +1,36 @@
+{
+  "base": "622fca75aa8081ec78d849d1bd6e853795f46a34",
+  "environment": "Codex Cloud VM, OpenJDK 21.0.13, Clojure CLI 1.12.8.1686, Clojure 1.12.8, Kaocha 1.91.1392",
+  "command": "make test",
+  "method": "Sequential fresh JVMs timed with Python time.monotonic around subprocess.run. Local Maven cache populated from SHA-256 verified deps-lock.json files and classpath prepared with clojure -P -M:dev:test. Setup excluded.",
+  "wall_seconds": [
+    6.206553,
+    4.791994,
+    4.315773,
+    4.708248,
+    4.415133,
+    4.780638,
+    5.221695,
+    4.552567,
+    5.236147,
+    5.09886
+  ],
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "median_seconds": 4.786316,
+  "mean_seconds": 4.932761,
+  "tests_per_run": 7,
+  "assertions_per_run": 33,
+  "failures_total": 0,
+  "observed_flakes": 0
+}
