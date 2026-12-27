@@ -1,155 +1,62 @@
 <p align="center"><img src="docs/assets/banner.png" alt="atcoder-parser: Clojure library that reads AtCoder pages for tasks, problems and sample tests" width="880"></p>
 <p align="center"><strong>Clojure library that reads AtCoder pages for tasks, problems and sample tests</strong></p>
 <p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/clojure-atcoder-parser" alt="License"></a> <a href="https://github.com/conao3/clojure-atcoder-parser/stargazers"><img src="https://img.shields.io/github/stars/conao3/clojure-atcoder-parser?style=flat" alt="GitHub stars"></a></p>
-<p align="center"><a href="#installation">Install</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
-<h1>atcoder-parser</h1>
+<p align="center"><a href="#quick-start">Quick Start</a> | <a href="#example">Example</a> | <a href="#capabilities">Capabilities</a> | <a href="#development">Development</a> | <a href="#license">License</a></p>
 
-A Clojure library for parsing AtCoder contest pages. Extracts task URLs, problem statements, constraints, and test cases from AtCoder's HTML pages.
+Copying sample inputs, outputs, and limits from AtCoder problem pages by hand slows down local testing and custom judge scripts. `atcoder-parser` fetches and parses AtCoder contest and task HTML pages into plain Clojure maps using Hickory and `babashka.http-client`.
 
-## Features
+## Quick Start
 
-- Extract distinct task URLs from AtCoder contest task lists
-- Parse task limits and Japanese or English statement sections
-- Extract numbered sample input/output pairs with whitespace preserved
+Clone the repository and add it as a `:local/root` dependency in your `deps.edn`:
 
-## Requirements
+```bash
+git clone https://github.com/conao3/clojure-atcoder-parser.git
+```
 
-- Clojure 1.12+
-- Clojure CLI (deps.edn)
-
-## Installation
-
-With a checkout at `./clojure-atcoder-parser`, add it to your `deps.edn`:
-
-```clojure
+```edn
 {:deps
- {io.github.conao3/clojure-atcoder-parser {:local/root "./clojure-atcoder-parser"}}}
+ {com.conao3/atcoder-parser {:local/root "./clojure-atcoder-parser"}}}
 ```
 
-## Usage
+## Example
 
-### Fetching Task URLs from a Contest
+Fetch a task page and extract its limits, statement sections, and sample test cases:
 
 ```clojure
-(require '[atcoder-parser.core :refer [fetch-page parse-task-urls]])
+(require '[conao3.atcoder-parser :as parser])
 
-(-> (fetch-page "https://atcoder.jp/contests/abc378/tasks" {})
-    parse-task-urls)
-;; => ("https://atcoder.jp/contests/abc378/tasks/abc378_a"
-;;     "https://atcoder.jp/contests/abc378/tasks/abc378_b"
-;;     "https://atcoder.jp/contests/abc378/tasks/abc378_c"
-;;     "https://atcoder.jp/contests/abc378/tasks/abc378_d"
-;;     "https://atcoder.jp/contests/abc378/tasks/abc378_e"
-;;     "https://atcoder.jp/contests/abc378/tasks/abc378_f"
-;;     "https://atcoder.jp/contests/abc378/tasks/abc378_g")
+(def html (parser/fetch-page "https://atcoder.jp/contests/abc001/tasks/abc001_1"))
+(def task (parser/parse-task-page html :en))
+(def samples (parser/parse-samples (:contents task)))
 ```
 
-### Parsing a Task Page
+`parse-task-page` returns a structured map, and `parse-samples` extracts numbered test pairs:
 
-```clojure
-(require '[atcoder-parser.core :refer [fetch-page parse-task-page]])
+```edn
+{:time-limit "2 sec"
+ :memory-limit "64 MB"
+ :contents [...]}
 
-(-> (fetch-page "https://atcoder.jp/contests/abc378/tasks/abc378_a" {})
-    (parse-task-page :en))
-;; => {:time-limit 2
-;;     :memory-limit 1024
-;;     :contents ({:name "Problem Statement" :contents "..."}
-;;                {:name "Constraints" :contents "..."}
-;;                {:name "Input" :contents "..."}
-;;                {:name "Output" :contents "..."}
-;;                {:name "Sample Input 1" :contents "..."}
-;;                {:name "Sample Output 1" :contents "..."})}
+[{:number 1
+  :input "15\n10\n"
+  :output "5\n"}]
 ```
 
-### Extracting Samples from Local HTML
+## Capabilities
 
-Pass a Hickory document to the parsers to work offline. Normalize line endings
-before parsing, as `fetch-page` does. Otherwise Hickory can discard the opening
-LF of a `<pre>` block and leave a following CRLF indistinguishable from markup.
-
-```clojure
-(require '[atcoder-parser.core :as atcoder]
-         '[clojure.string :as str]
-         '[hickory.core :as hickory])
-
-(def task
-  (-> (str "<div id='task-statement'><div class='lang-en'>"
-           "<section><h3>Sample Input 1</h3><pre>1 2\n</pre></section>"
-           "<section><h3>Sample Output 1</h3><pre>3\n</pre></section>"
-           "</div></div>")
-      (str/replace #"\r\n?" "\n")
-      hickory/parse
-      hickory/as-hickory))
-
-(atcoder/parse-samples task :en)
-;; => [{:number 1 :input "1 2\n" :output "3\n"}]
-```
-
-## API Reference
-
-### `fetch-page`
-
-```clojure
-(fetch-page url opts)
-```
-
-Fetches a URL and parses the HTML into a Hickory data structure. The `opts` parameter is passed directly to the HTTP client.
-
-### `parse-task-urls`
-
-```clojure
-(parse-task-urls hickory-obj)
-```
-
-Returns distinct HTTPS AtCoder task URLs in page order. Missing, malformed,
-non-task, and off-site links are ignored.
-
-### `parse-task-page`
-
-```clojure
-(parse-task-page hickory-obj)
-(parse-task-page hickory-obj lang)
-```
-
-Returns a map containing:
-
-- `:time-limit`: time limit in seconds (may be fractional)
-- `:memory-limit`: numeric memory limit as shown on the page (MB or MiB)
-- `:contents`: section maps in page order, with the heading as `:name`
-  (or `nil` if there is none) and the section text as `:contents`. The heading
-  is the `h3` directly before the section, or else the first `h3` inside it
-
-English and Japanese limit lines are recognized. Both limit values are `nil`
-if the page has no recognizable limit line. By
-default (`:auto`), the parser prefers Japanese sections, falls back to English,
-then to sections without either language wrapper. Pass `:ja` or `:en` to select
-only that language. If that version is absent, `:contents` is empty.
-Call `parse-task-contents` with the same arguments to get just the sections.
-
-### `parse-samples`
-
-```clojure
-(parse-samples hickory-obj)
-(parse-samples hickory-obj lang)
-```
-
-Returns a vector of complete sample pairs with `:number`, `:input`, and `:output`,
-sorted by number. Language selection works as in `parse-task-page`. Unnumbered
-sample headings count as sample 1. The first preformatted block for each side
-is used; samples missing either side are omitted. Line endings are normalized
-to LF, but sample text is not trimmed. As in HTML, a newline directly after
-the `<pre>` tag is not part of the sample.
+- **`fetch-page`**: Downloads raw HTML from an AtCoder contest or task URL via `babashka.http-client`.
+- **`parse-task-urls`**: Extracts task URLs from a contest task list page.
+- **`parse-task-page`**: Parses a task page with `:auto`, `:ja`, or `:en` language selection into `{:time-limit :memory-limit :contents}`.
+- **`parse-task-contents` and `parse-samples`**: Splits problem sections and returns sample cases as `[{:number :input :output}]`.
 
 ## Development
 
-```bash
-# Run tests (no AtCoder connection required)
-make test
+Run the test suite with:
 
-# Start REPL with dev alias
-clojure -M:dev
+```bash
+make test
 ```
 
 ## License
 
-This project is open source.
+Apache-2.0. See [LICENSE](LICENSE) for details. Copyright (c) conao3.
